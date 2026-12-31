@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../api';
 import './MonitoringDashboard.css';
 import ActivityLogs from './ActivityLogs';
 import LoginHistory from './LoginHistory';
@@ -24,10 +25,7 @@ export default function MonitoringDashboard() {
 
   const fetchStats = async () => {
     try {
-      const res = await fetch('http://localhost:8000/audit/stats', {
-        credentials: 'include'
-      });
-      const data = await res.json();
+      const data = await api('audit/stats');
       if (data.ok) {
         setStats(data.data);
       }

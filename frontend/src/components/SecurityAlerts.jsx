@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api, apiUrl, getSessionHeaders } from '../api';
 import './SecurityAlerts.css';
 
 export default function SecurityAlerts() {
@@ -26,16 +27,13 @@ export default function SecurityAlerts() {
   const fetchAlerts = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ limit: limit.toString(), offset: offset.toString() });
+      const params = { limit, offset };
       Object.entries(filters).forEach(([key, value]) => {
-        if (value && typeof value !== 'boolean') params.append(key, value);
-        if (key === 'unread_only' && value) params.append(key, '1');
+        if (value && typeof value !== 'boolean') params[key] = value;
+        if (key === 'unread_only' && value) params[key] = '1';
       });
 
-      const res = await fetch(`http://localhost:8000/audit/security-alerts?${params}`, {
-        credentials: 'include'
-      });
-      const data = await res.json();
+      const data = await api('audit/security-alerts', { params });
       if (data.ok) {
         setAlerts(data.data);
         setTotal(data.total);
@@ -58,13 +56,10 @@ export default function SecurityAlerts() {
 
   const handleAcknowledge = async (alertId) => {
     try {
-      const res = await fetch('http://localhost:8000/audit/security-alerts', {
+      const data = await api('audit/security-alerts', {
         method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ alert_id: alertId })
+        body: { alert_id: alertId }
       });
-      const data = await res.json();
       if (data.ok) {
         fetchAlerts();
       }
@@ -75,12 +70,31 @@ export default function SecurityAlerts() {
 
   const handleExport = async () => {
     try {
-      const params = new URLSearchParams({ 
-        type: 'alerts',
-        format: 'csv',
-        ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
+      const exportParams = { type: 'alerts', format: 'csv' };
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value && typeof value !== 'boolean') exportParams[key] = value;
+        if (key === 'unread_only' && value) exportParams[key] = '1';
       });
-      window.location.href = `http://localhost:8000/audit/export?${params}`;
+      const url = apiUrl('audit/export', exportParams);
+      const res = await fetch(url, {
+        credentials: 'include',
+        headers: getSessionHeaders()
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      const downloadUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="?([^";]+)"?/i);
+      a.download = match ? match[1] : 'security_alerts.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(downloadUrl);
     } catch (err) {
       console.error('Export failed:', err);
     }

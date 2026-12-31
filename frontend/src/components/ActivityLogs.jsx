@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api, apiUrl, getSessionHeaders } from '../api';
 import './ActivityLogs.css';
 
 export default function ActivityLogs() {
@@ -24,15 +25,12 @@ export default function ActivityLogs() {
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ limit: limit.toString(), offset: offset.toString() });
+      const params = { limit, offset };
       Object.entries(filters).forEach(([key, value]) => {
-        if (value) params.append(key, value);
+        if (value) params[key] = value;
       });
 
-      const res = await fetch(`http://localhost:8000/audit/activity-logs?${params}`, {
-        credentials: 'include'
-      });
-      const data = await res.json();
+      const data = await api('audit/activity-logs', { params });
       if (data.ok) {
         setLogs(data.data);
         setTotal(data.total);
@@ -52,12 +50,30 @@ export default function ActivityLogs() {
 
   const handleExport = async () => {
     try {
-      const params = new URLSearchParams({ 
+      const url = apiUrl('audit/export', {
         type: 'activity',
         format: 'csv',
         ...filters
       });
-      window.location.href = `http://localhost:8000/audit/export?${params}`;
+      const res = await fetch(url, {
+        credentials: 'include',
+        headers: getSessionHeaders()
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      const downloadUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="?([^";]+)"?/i);
+      a.download = match ? match[1] : 'activity_logs.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(downloadUrl);
     } catch (err) {
       console.error('Export failed:', err);
     }

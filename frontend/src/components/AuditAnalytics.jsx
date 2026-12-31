@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../api';
 import './AuditAnalytics.css';
 
 export default function AuditAnalytics() {
@@ -22,10 +23,7 @@ export default function AuditAnalytics() {
       const data = {};
 
       for (const type of chartTypes) {
-        const res = await fetch(`http://localhost:8000/audit/charts?type=${type}&days=${days}`, {
-          credentials: 'include'
-        });
-        const result = await res.json();
+        const result = await api('audit/charts', { params: { type, days } });
         if (result.ok) {
           data[type] = result.data;
         }

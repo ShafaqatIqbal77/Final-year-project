@@ -570,17 +570,17 @@ function handle_finance_audit(PDO $pdo): void
     $dateFrom = $_GET['date_from'] ?? date('Y-m-01');
     $dateTo = $_GET['date_to'] ?? date('Y-m-d');
 
-    $where = ['created_at BETWEEN ? AND ?'];
+    $where = ['al.created_at BETWEEN ? AND ?'];
     $bindings = [$dateFrom . ' 00:00:00', $dateTo . ' 23:59:59'];
 
     $financeActions = ['create_fee', 'update_fee', 'delete_fee', 'collect_fee', 'create_salary', 'update_salary', 'delete_salary', 'create_expense', 'update_expense', 'delete_expense', 'create_income', 'update_income', 'delete_income', 'fee_reminder'];
     $placeholders = implode(',', array_fill(0, count($financeActions), '?'));
 
     if ($action) {
-        $where[] = 'action = ?';
+        $where[] = 'al.action = ?';
         $bindings[] = $action;
     } else {
-        $where[] = "action IN ($placeholders)";
+        $where[] = "al.action IN ($placeholders)";
         $bindings = array_merge($bindings, $financeActions);
     }
 
